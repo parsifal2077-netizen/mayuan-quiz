@@ -52,6 +52,7 @@ details{border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer;f
 .step{grid-template-columns:1fr auto;gap:4px;padding:13px 0}.step span:first-child{grid-column:1}.step span:nth-child(2){grid-row:2;grid-column:1/-1}.step em{grid-column:2;grid-row:1}.step b{font-size:16px}.stem{font-size:18px}.opt{padding:10px;gap:9px;min-height:51px}button{padding:11px 12px}
 small,.sub{font-size:13px}.hero .row{gap:6px}.row{gap:7px}.hero button.lime{padding:11px 13px}.why{font-size:15px;padding:12px}.endbar{gap:6px}.endbar button{font-size:14px}}
 @media(max-width:420px){.brand i{display:none}.opt b{font-size:12px}.step small{font-size:13px}}
+.live{position:sticky;top:0;background:#e6f6ef;z-index:2;padding:9px 12px;border-radius:10px;margin:0 0 12px;gap:4px}.live strong{font-size:17px}.live small{color:#25584d}.live+.track{margin:0 0 14px}
 </style></head><body>
 <header><div class="wrap"><button class="brand" onclick="home()"><i>原</i>马原冲刺</button><div class="row"><a href="answers.html" style="font-size:14px;font-weight:700;color:#006759;text-decoration:none;padding:4px 6px">答案预览 ↗</a><button class="ghost" onclick="notes()">速记</button><button class="ghost" id="errors" onclick="review()">错题</button></div></div></header>
 <main id="app"></main><footer id="foot"></footer>
@@ -80,16 +81,24 @@ function page(html,move=true){
  $('foot').textContent='2023.05 原题库 · 单选 610 道 / 多选 219 道。按原答案整题计分。'+(local?'进度保存在本浏览器，计时仅作提醒。':'浏览器禁用了保存功能，关闭页面会丢失进度。')
  if(move)scrollTo(0,0)
 }
-const label=n=>phase[n][1],get=n=>db.runs[n],count=r=>r.list.filter(x=>x.ok!=null).length,points=r=>r.list.filter(x=>x.ok).length
+function accuracy(r){
+ const done=count(r),hits=points(r)
+ return done?(100*hits/done).toFixed(1).replace('.0','')+'%':'—'
+}
+function live(r){
+ return '<div class="between live" aria-live="polite"><strong class="green">正确率 '+accuracy(r)+'</strong><small>答对 '+points(r)+' / 已核对 '+count(r)+'</small></div>'
+}
+const label=n=>n===6?'100 题测试':phase[n][1],get=n=>db.runs[n],count=r=>r.list.filter(x=>x.ok!=null).length,points=r=>r.list.filter(x=>x.ok).length
 function home(){
  active=null
  const next=phase.findIndex((_,n)=>n<5&&!get(n)?.done)
- const n=db.last!=null&&get(db.last)&&!get(db.last).done?db.last:next<0?5:next
+ const n=db.last!=null&&db.last!==6&&get(db.last)&&!get(db.last).done?db.last:next<0?5:next
  const t=get(n)
  page(`<section class="hero"><div><div class="kicker">考前 120 分钟　/　80 单选 ＋ 20 多选</div>
  <h1>先拿稳 64 道单选</h1><p>多选再对 8 道，合计 72 道。卡住就标记，稍后集中练习错题和没把握的题。</p>
  <div class="row">${btn((t?'继续':'')+label(n)+'　→','start('+n+')','lime')}${n===0?btn('已测，直接练单选','start(1)','ghost'):btn('看速记','notes()','ghost')}</div></div>
  <div class="dial"><div class="inside"><strong>72<span> / 100</span></strong><small>64 单选 ＋ 8 多选</small></div></div></section>
+ <section class="between"><div><h2>100 题测试</h2><small>80 单选 ＋ 20 多选 · 逐题核对，实时显示正确率</small>${get(6)?'<p class="green">已核对 '+count(get(6))+' / 100　正确率 '+accuracy(get(6))+'</p>':''}</div>${btn(get(6)?(get(6).done?'查看成绩':'继续测试'):'开始测试　→','start(6)','b')}</section>
  <section><div class="between"><h2>两小时安排</h2><small>点任一步都能开始</small></div>
  ${phase.map(([time,title,sub],i)=>{let r=get(i);return btn(`<span>${time}</span><span><b>${title}</b><small>${sub}</small></span><em>${r?(r.done?'答对 '+points(r)+' / '+r.list.length:'继续 '+count(r)+' / '+r.list.length):'开始'}　→</em>`,'start('+i+')','step')}).join('')}</section>
  <section><h3>时间紧，优先看哪里？</h3><p class="hint">第 1、4、2 章共 396 / 610 道单选，约占 65%。第 6、5、1 章合计 115 / 219 道多选。这里统计的是题库，老师可能另设章节配额。</p><p class="hint">多选有 59 道选两项、79 道选三项、81 道全选。先独立判断四项，题干明确问“两种”或“三大”时再核对数量。完全没把握且答错不倒扣时，才考虑全选。</p></section>`)
@@ -112,7 +121,7 @@ function start(n,again=false){
  if(n===5){review();return}
  let r=get(n)
  if(!r||again){
-  let list=n===0?draw(16,4,pool):n===1?paired:n===2?focus:n===3?retry():draw(32,8)
+  let list=n===6?draw(80,20):n===0?draw(16,4,pool):n===1?paired:n===2?focus:n===3?retry():draw(32,8)
   r=db.runs[n]={n,pos:0,started:Date.now(),done:false,list:list.map(i=>({i,order:i==='1-1-15'?[0,1,2,3]:mix([0,1,2,3]),pick:[],flag:false,ok:null}))}
  }
  db.last=n;active=n;save();if(r.done)report(n);else play()
@@ -145,7 +154,8 @@ setInterval(tick,1000)
 function play(move=true){
  const n=active,r=get(n),x=r.list[r.pos],id=x.i,q=bank[id],one=single(id),locked=x.ok!=null,last=r.pos===r.list.length-1
  const number=n===1?'第 '+(1+Math.floor(r.pos/2))+' 组 · '+(r.pos%2?'换个问法':'先试一道'):src(id)
- page(`<section><div class="between"><b>${label(n)}　${r.pos+1} / ${r.list.length}</b><span id="clock" class="clock" title="本阶段剩余建议时间"></span></div>
+ page(`<section><div class="between"><b>${label(n)}　${r.pos+1} / ${r.list.length}</b>${n===6?'<small>逐题核对</small>':'<span id="clock" class="clock" title="本阶段剩余建议时间"></span>'}</div>
+ ${n===6?live(r):''}
  <div class="track"><i style="width:${100*count(r)/r.list.length}%"></i></div>
  <div class="between"><div class="row"><span class="label">${one?'单选':'多选'}</span><small>${number}</small></div>
  ${btn(x.flag?'★ 已标记':'☆ 没把握','flag()','ghost')}</div>
@@ -157,7 +167,7 @@ function play(move=true){
  <div class="row">${hide(n)&&r.pos>0?btn('上一题','prev()'):''}
  <button class="b" id="go" onclick="advance()" ${!x.pick.length?'disabled':''}>${locked?(last?'看结果':'下一题　→'):hide(n)?(last?'交卷':'下一题　→'):'核对答案'}</button></div></div>
  ${n===2&&!r.pos?'<p class="hint">每项单独判断。几个选项只是同一关系的不同说法时，可以同时选。</p>':''}
- </section><div class="between"><small>电脑可用 A–D 选项，回车确认。计时结束仍可作答。</small>${btn('返回计划','home()','ghost')}</div>`,move);tick()
+ </section><div class="between"><small>${n===6?'正确率只计算已核对的题，多选全部选对才计分。':'电脑可用 A–D 选项，回车确认。计时结束仍可作答。'}</small>${btn('返回计划','home()','ghost')}</div>`,move);tick()
 }
 function pick(j){
  const r=get(active),x=r.list[r.pos];if(x.ok!=null)return
@@ -193,13 +203,13 @@ function report(n){
  active=null
  const r=get(n),t=r.list.length,p=points(r),s=r.list.filter(x=>single(x.i)),m=r.list.filter(x=>!single(x.i)),correct=a=>a.filter(x=>x.ok).length
  const missed=r.list.filter(x=>!x.ok||x.flag),rest=r.list.filter(x=>x.ok&&!x.flag)
- const advice=n===0?(correct(s)<13?'单选还没答对 13 道，先把下一轮 30 组单选练完。':correct(m)<2?'单选已答对至少 13 道，优先看多选是漏选还是错选。':'这轮达到了练习目标。继续用成对单选检查是不是碰巧选对。'):
+ const advice=n===6?(p>=70?'本轮达到 70% 目标。可以展开错题复习，或重新抽一套题。':'距离 70% 目标还差 '+(70-p)+' 道。先复习本轮错题，再试一套。'):n===0?(correct(s)<13?'单选还没答对 13 道，先把下一轮 30 组单选练完。':correct(m)<2?'单选已答对至少 13 道，优先看多选是漏选还是错选。':'这轮达到了练习目标。继续用成对单选检查是不是碰巧选对。'):
  n===4?(p>=28?'本轮达到 70% 练习线。最后几分钟只复习错题和不确定的题。':'本轮距离 28 道还差 '+(28-p)+' 道。先看刚才错的单选，回忆题干里的限定词。'):'把每道错题的关键区别说一遍，再进入下一步。'
  page(`<section><div class="between"><h2>${label(n)} · 结果</h2><span class="label">${hide(n)?'闭卷练习':'边练边学'}</span></div>
  <div class="score">${p} / ${t}　<small>正确率 ${(100*p/t).toFixed(1).replace('.0','')}%</small></div>
  <div class="row">${s.length?'单选 '+correct(s)+' / '+s.length:''}　${m.length?'多选 '+correct(m)+' / '+m.length:''}</div>
  <p class="note">${advice}</p><p class="sub">${hide(n)?'小测题量有限，结果只代表本轮。':'有即时提示，本轮正确率不能用来预测考试。'}</p>
- <div class="row mt">${btn(label(n+1)+'　→','start('+(n+1)+')','b')}
+ <div class="row mt">${n===6?btn('复习错题','review()','b'):btn(label(n+1)+'　→','start('+(n+1)+')','b')}
  ${btn('再练一轮','start('+n+',true)')}${btn('回计划','home()','ghost')}</div></section>
  <section><div class="between mb"><h2>本轮错题和标记题 · ${missed.length}</h2>${missed.length?btn('展开答案','toggleAll(this)','ghost'):''}</div>
  ${missed.map(x=>rowAnswer(x.i,x)).join('')||'<p>这轮没有待复习的题。</p>'}</section>
@@ -226,6 +236,6 @@ function notes(){
  ${groups.map(([title,text,list],j)=>`<details><summary><span class="green">${String(j+1).padStart(2,'0')}</span>　${esc(title)}</summary><p>${esc(text)}</p><p class="sub">${list.slice(0,2).map(src).join('　/　')}</p></details>`).join('')}</section>
  <div class="between">${btn('返回计划','home()','ghost')}${back()}</div>`)
 }
-home()
+if(new URLSearchParams(location.search).get('test')==='100')start(6);else home()
 </script></body></html>
 
